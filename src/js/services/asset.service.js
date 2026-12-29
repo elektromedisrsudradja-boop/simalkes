@@ -23,6 +23,7 @@ export function assetErrorMessage(error) {
   if (code === '23505' || /duplicate key/i.test(message)) {
     if (/serial_number/i.test(message)) return 'Nomor seri sudah dipakai alat lain.';
     if (/inventory_code/i.test(message)) return 'Kode inventaris sudah dipakai. Gunakan kode lain.';
+    if (/kode_bmd/i.test(message)) return 'Kode BMD sudah dipakai. Gunakan kode lain.';
     return 'Data ganda. Periksa kode inventaris dan nomor seri.';
   }
   if (/Lokasi alat hanya dapat diubah melalui transaksi mutasi/i.test(message)) {

@@ -224,7 +224,7 @@ async function loadStatusMap(client) {
 }
 
 const ASSET_REPORT_FIELDS =
-  'id, inventory_code, name, category_id, current_room_id, brand, model_type, serial_number, procurement_year, condition_status, usage_status, calibration_required, is_archived, notes';
+  'id, inventory_code, kode_bmd, name, category_id, current_room_id, brand, model_type, serial_number, procurement_year, condition_status, usage_status, calibration_required, is_archived, notes';
 
 async function loadReportAssets(client, filters, { applyUsage = true } = {}) {
   const includeArchived = Boolean(filters.includeArchived);
@@ -252,6 +252,7 @@ async function reportInventoryAll(client, filters, refs) {
     const status = statusMap.get(asset.id);
     return {
       inventory_code: asset.inventory_code,
+      kode_bmd: asset.kode_bmd || '—',
       name: asset.name,
       category: refs.categoryName.get(asset.category_id) || '—',
       brand: asset.brand || '—',
@@ -320,6 +321,7 @@ async function reportInventoryByCondition(client, filters, refs) {
   const assets = await loadReportAssets(client, filters);
   return assets.map((asset) => ({
     inventory_code: asset.inventory_code,
+    kode_bmd: asset.kode_bmd || '—',
     name: asset.name,
     category: refs.categoryName.get(asset.category_id) || '—',
     room: refs.roomName.get(asset.current_room_id) || 'Belum ditempatkan',

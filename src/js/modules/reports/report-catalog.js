@@ -6,6 +6,7 @@ export const REPORT_TYPES = [
     filters: ['category', 'room', 'condition', 'usage', 'includeArchived'],
     columns: [
       { key: 'inventory_code', label: 'Kode inventaris' },
+      { key: 'kode_bmd', label: 'Kode BMD' },
       { key: 'name', label: 'Nama alat' },
       { key: 'category', label: 'Kategori' },
       { key: 'brand', label: 'Merek' },
@@ -55,6 +56,7 @@ export const REPORT_TYPES = [
     filters: ['condition', 'category', 'room', 'includeArchived'],
     columns: [
       { key: 'inventory_code', label: 'Kode inventaris' },
+      { key: 'kode_bmd', label: 'Kode BMD' },
       { key: 'name', label: 'Nama alat' },
       { key: 'category', label: 'Kategori' },
       { key: 'room', label: 'Ruangan' },

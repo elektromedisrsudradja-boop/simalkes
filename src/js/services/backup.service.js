@@ -37,6 +37,7 @@ export const BACKUP_TABLES = [
     columns: [
       'id',
       'inventory_code',
+      'kode_bmd',
       'name',
       'category_id',
       'brand',

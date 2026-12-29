@@ -135,9 +135,26 @@ export async function renderAssetForm({ navigate, params }) {
   );
 
   /* ---------- Identitas ---------- */
+  const kodeBmdInput = el('input', { type: 'text', placeholder: 'Contoh: 123.456.789.012.345.678.901.234.567', inputmode: 'numeric' });
+  kodeBmdInput.value = asset?.kode_bmd ?? '';
+  const kodeBmdField = createField({
+    label: 'Kode BMD',
+    name: 'asset-kode-bmd',
+    control: kodeBmdInput,
+    hint: 'Angka dan titik, minimal 27 karakter. Opsional.',
+  });
+
   const codeInput = el('input', { type: 'text', placeholder: 'Contoh: ALKES-001' });
   codeInput.value = asset?.inventory_code ?? '';
   const codeField = createField({ label: 'Kode inventaris', name: 'inventory-code', control: codeInput, required: true });
+
+  // Isi otomatis kode inventaris dari kode BMD bila masih kosong.
+  kodeBmdInput.addEventListener('blur', () => {
+    const bmd = kodeBmdInput.value.trim();
+    if (bmd && !codeInput.value.trim()) {
+      codeInput.value = bmd;
+    }
+  });
 
   const nameInput = el('input', { type: 'text', placeholder: 'Nama alat' });
   nameInput.value = asset?.name ?? '';
@@ -286,6 +303,7 @@ export async function renderAssetForm({ navigate, params }) {
         'div',
         { class: 'form-grid' },
         codeField.wrapper,
+        kodeBmdField.wrapper,
         nameField.wrapper,
         categoryField.wrapper,
         serialField.wrapper,
@@ -339,6 +357,15 @@ export async function renderAssetForm({ navigate, params }) {
       if (message) hasError = true;
     };
 
+    const kodeBmdRaw = kodeBmdInput.value.trim();
+    if (kodeBmdRaw) {
+      const digitCount = (kodeBmdRaw.match(/\d/g) || []).length;
+      const validFormat = /^[0-9.]+$/.test(kodeBmdRaw) && digitCount >= 27;
+      set(kodeBmdField, validFormat ? '' : 'Kode BMD harus angka dan titik, minimal 27 karakter.');
+    } else {
+      kodeBmdField.setError('');
+    }
+
     set(codeField, codeInput.value.trim() ? '' : 'Kode inventaris wajib diisi.');
     set(nameField, nameInput.value.trim() ? '' : 'Nama alat wajib diisi.');
     categoryField.setError('');
@@ -381,6 +408,7 @@ export async function renderAssetForm({ navigate, params }) {
   function buildPayload() {
     const payload = {
       inventory_code: codeInput.value.trim(),
+      kode_bmd: blankToNull(kodeBmdInput.value),
       name: nameInput.value.trim(),
       category_id: categorySelect.value || null,
       brand: blankToNull(brandInput.value),
