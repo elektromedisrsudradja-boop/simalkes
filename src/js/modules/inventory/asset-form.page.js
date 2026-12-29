@@ -4,7 +4,14 @@ import { createField } from '../../components/field.js';
 import { showToast } from '../../components/toast.js';
 import { toFriendlyError } from '../../utils/errors.js';
 import { listCategories, listRooms } from '../../services/master.service.js';
-import { getAsset, createAsset, updateAsset, assetErrorMessage } from '../../services/asset.service.js';
+import {
+  getAsset,
+  createAsset,
+  updateAsset,
+  assetErrorMessage,
+  findDuplicateAsset,
+  getNextInventoryCode,
+} from '../../services/asset.service.js';
 import { BUCKETS, MAX_FILE_BYTES, uploadFile, getSignedUrl, removeFile } from '../../services/storage.service.js';
 import { CONDITION_OPTIONS, USAGE_OPTIONS } from '../../utils/labels.js';
 
@@ -27,14 +34,20 @@ export async function renderAssetForm({ navigate, params }) {
   let asset = null;
   let categories = [];
   let rooms = [];
+  let initialInventoryCode = '';
 
   try {
     const tasks = [listCategories(), listRooms()];
     if (isEdit) tasks.push(getAsset(assetId));
+    else tasks.push(getNextInventoryCode().catch(() => ''));
     const results = await Promise.all(tasks);
     categories = results[0];
     rooms = results[1];
-    asset = isEdit ? results[2] : null;
+    if (isEdit) {
+      asset = results[2];
+    } else {
+      initialInventoryCode = results[2] || '';
+    }
   } catch (error) {
     return el(
       'section',
@@ -135,6 +148,18 @@ export async function renderAssetForm({ navigate, params }) {
   );
 
   /* ---------- Identitas ---------- */
+  function duplicateMessage(duplicate) {
+    const ownerLabel = duplicate.name ? ` oleh "${duplicate.name}"` : '';
+    const archivedLabel = duplicate.is_archived ? ' (diarsipkan)' : '';
+    if (duplicate.matchField === 'inventory_code') {
+      return `Kode inventaris "${duplicate.inventory_code}" sudah dipakai${ownerLabel}${archivedLabel}. Gunakan kode lain.`;
+    }
+    if (duplicate.matchField === 'kode_bmd') {
+      return `Kode BMD "${duplicate.kode_bmd}" sudah dipakai${ownerLabel}${archivedLabel}. Gunakan kode lain.`;
+    }
+    return 'Data ganda. Periksa kode inventaris dan kode BMD.';
+  }
+
   const kodeBmdInput = el('input', { type: 'text', placeholder: 'Contoh: 123.456.789.012.345.678.901.234.567', inputmode: 'numeric' });
   kodeBmdInput.value = asset?.kode_bmd ?? '';
   const kodeBmdField = createField({
@@ -144,15 +169,79 @@ export async function renderAssetForm({ navigate, params }) {
     hint: 'Angka dan titik, minimal 27 karakter. Opsional.',
   });
 
-  const codeInput = el('input', { type: 'text', placeholder: 'Contoh: ALKES-001' });
-  codeInput.value = asset?.inventory_code ?? '';
-  const codeField = createField({ label: 'Kode inventaris', name: 'inventory-code', control: codeInput, required: true });
+  const codeInput = el('input', { type: 'text', placeholder: 'Contoh: ALKES-001', autocomplete: 'off' });
+  codeInput.value = isEdit ? (asset?.inventory_code ?? '') : initialInventoryCode;
 
-  // Isi otomatis kode inventaris dari kode BMD bila masih kosong.
-  kodeBmdInput.addEventListener('blur', () => {
-    const bmd = kodeBmdInput.value.trim();
-    if (bmd && !codeInput.value.trim()) {
-      codeInput.value = bmd;
+  const autoCodeButton = !isEdit
+    ? el(
+        'button',
+        {
+          type: 'button',
+          class: 'password-toggle',
+          onClick: async () => {
+            autoCodeButton.disabled = true;
+            autoCodeButton.textContent = 'Mengambil...';
+            try {
+              const nextCode = await getNextInventoryCode();
+              codeInput.value = nextCode;
+              codeField.setError('');
+              errorBox.hidden = true;
+            } catch (error) {
+              showToast(`Gagal membuat kode otomatis: ${toFriendlyError(error)}`, { type: 'danger' });
+            } finally {
+              autoCodeButton.disabled = false;
+              autoCodeButton.textContent = 'Isi otomatis';
+            }
+          },
+        },
+        'Isi otomatis'
+      )
+    : null;
+
+  const codeField = createField({
+    label: 'Kode inventaris',
+    name: 'inventory-code',
+    control: codeInput,
+    required: true,
+    aside: autoCodeButton,
+    hint: isEdit
+      ? 'Harus unik dan tidak boleh sama dengan alat lain.'
+      : 'Terisi otomatis dan bertambah berurutan. Penyimpanan dibatalkan bila kode sudah dipakai.',
+  });
+
+  codeInput.addEventListener('input', () => {
+    codeField.setError('');
+  });
+  codeInput.addEventListener('blur', async () => {
+    const currentCode = codeInput.value.trim();
+    if (!currentCode) return;
+    try {
+      const duplicate = await findDuplicateAsset({
+        inventoryCode: currentCode,
+        excludeId: asset?.id || null,
+      });
+      if (codeInput.value.trim() !== currentCode) return;
+      if (duplicate) codeField.setError(duplicateMessage(duplicate));
+    } catch {
+      // Pengecekan wajib tetap dijalankan saat tombol simpan ditekan.
+    }
+  });
+
+  kodeBmdInput.addEventListener('input', () => {
+    kodeBmdField.setError('');
+  });
+  kodeBmdInput.addEventListener('blur', async () => {
+    const currentBmd = kodeBmdInput.value.trim();
+    if (!currentBmd) return;
+    try {
+      const duplicate = await findDuplicateAsset({
+        kodeBmd: currentBmd,
+        excludeId: asset?.id || null,
+      });
+      if (kodeBmdInput.value.trim() !== currentBmd) return;
+      if (duplicate) kodeBmdField.setError(duplicateMessage(duplicate));
+    } catch {
+      // Pengecekan wajib tetap dijalankan saat tombol simpan ditekan.
     }
   });
 
@@ -439,12 +528,46 @@ export async function renderAssetForm({ navigate, params }) {
     errorBox.hidden = true;
     if (!validateForm()) return;
 
-    const payload = buildPayload();
     saveButton.disabled = true;
     saveButton.textContent = 'Menyimpan...';
     let uploadedPath = null;
 
+    // Batalkan simpan bila kode inventaris atau kode BMD sudah dipakai.
+    let duplicate = null;
     try {
+      duplicate = await findDuplicateAsset({
+        inventoryCode: codeInput.value.trim(),
+        kodeBmd: kodeBmdInput.value.trim(),
+        excludeId: asset?.id || null,
+      });
+    } catch (checkError) {
+      errorBox.textContent = `Gagal memverifikasi keunikan kode: ${toFriendlyError(checkError)}`;
+      errorBox.hidden = false;
+      errorBox.scrollIntoView?.({ block: 'nearest' });
+      saveButton.disabled = false;
+      saveButton.textContent = 'Simpan alat';
+      return;
+    }
+    if (duplicate) {
+      const msg = `Penyimpanan dibatalkan: ${duplicateMessage(duplicate)}`;
+      if (duplicate.matchField === 'inventory_code') {
+        codeField.setError(duplicateMessage(duplicate));
+        codeInput.focus();
+      } else if (duplicate.matchField === 'kode_bmd') {
+        kodeBmdField.setError(duplicateMessage(duplicate));
+        kodeBmdInput.focus();
+      }
+      errorBox.textContent = msg;
+      errorBox.hidden = false;
+      errorBox.scrollIntoView?.({ block: 'nearest' });
+      showToast(msg, { type: 'danger', duration: 5000 });
+      saveButton.disabled = false;
+      saveButton.textContent = 'Simpan alat';
+      return;
+    }
+
+    try {
+      const payload = buildPayload();
       if (!asset) {
         const created = await createAsset(payload);
 
@@ -501,7 +624,13 @@ export async function renderAssetForm({ navigate, params }) {
           // Abaikan pembersihan file yang gagal.
         }
       }
-      errorBox.textContent = assetErrorMessage(error);
+      const friendlyMsg = assetErrorMessage(error);
+      if (error?.code === '23505' || /duplicate key/i.test(error?.message || '')) {
+        if (/inventory_code/i.test(error?.message || '')) codeField.setError(friendlyMsg);
+        else if (/kode_bmd/i.test(error?.message || '')) kodeBmdField.setError(friendlyMsg);
+        else if (/serial_number/i.test(error?.message || '')) serialField.setError(friendlyMsg);
+      }
+      errorBox.textContent = friendlyMsg;
       errorBox.hidden = false;
       errorBox.scrollIntoView?.({ block: 'nearest' });
       saveButton.disabled = false;

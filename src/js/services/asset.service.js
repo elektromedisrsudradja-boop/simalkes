@@ -16,6 +16,14 @@ function db() {
   return supabase;
 }
 
+function escapeLikePattern(value) {
+  return String(value ?? '').replace(/[\\%_]/g, '\\$&');
+}
+
+function escapeRegex(value) {
+  return String(value ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function assetErrorMessage(error) {
   const message = error?.message || '';
   const code = error?.code || '';
@@ -164,6 +172,89 @@ export async function getAssetCalibrationStatus(assetId) {
     .maybeSingle();
   if (error) throw error;
   return data;
+}
+
+export async function getNextInventoryCode({ prefix = 'ALKES-', minDigits = 3 } = {}) {
+  const client = db();
+  const existing = new Set();
+  const pattern = new RegExp(`^${escapeRegex(prefix)}(\\d+)$`, 'i');
+  const batch = 1000;
+  let maxNumber = 0;
+  let padWidth = Math.max(1, Number(minDigits) || 3);
+
+  for (let from = 0; ; from += batch) {
+    const { data, error } = await client
+      .from('assets')
+      .select('inventory_code')
+      .order('inventory_code')
+      .range(from, from + batch - 1);
+    if (error) throw error;
+    if (!data?.length) break;
+
+    for (const row of data) {
+      const raw = String(row.inventory_code ?? '').trim();
+      if (!raw) continue;
+      existing.add(raw.toUpperCase());
+
+      const match = raw.match(pattern);
+      if (!match) continue;
+      const digits = match[1];
+      const num = Number(digits);
+      if (Number.isSafeInteger(num) && num > maxNumber) {
+        maxNumber = num;
+        if (digits.length > padWidth) padWidth = digits.length;
+      }
+    }
+
+    if (data.length < batch) break;
+  }
+
+  let nextNumber = maxNumber + 1;
+  let candidate = `${prefix}${String(nextNumber).padStart(padWidth, '0')}`;
+  while (existing.has(candidate.toUpperCase())) {
+    nextNumber += 1;
+    candidate = `${prefix}${String(nextNumber).padStart(padWidth, '0')}`;
+  }
+  return candidate;
+}
+
+export async function findDuplicateAsset({ inventoryCode = '', kodeBmd = '', excludeId = null } = {}) {
+  const client = db();
+  const code = String(inventoryCode ?? '').trim();
+  const bmd = String(kodeBmd ?? '').trim();
+  const checks = [];
+
+  if (code) {
+    let query = client
+      .from('assets')
+      .select('id, inventory_code, kode_bmd, name, is_archived')
+      .ilike('inventory_code', escapeLikePattern(code));
+    if (excludeId) query = query.neq('id', excludeId);
+    checks.push({ field: 'inventory_code', query, target: code.toLowerCase() });
+  }
+  if (bmd) {
+    let query = client
+      .from('assets')
+      .select('id, inventory_code, kode_bmd, name, is_archived')
+      .eq('kode_bmd', bmd);
+    if (excludeId) query = query.neq('id', excludeId);
+    checks.push({ field: 'kode_bmd', query, target: bmd });
+  }
+
+  if (!checks.length) return null;
+  const results = await Promise.all(checks.map((item) => item.query));
+  for (let i = 0; i < results.length; i += 1) {
+    const result = results[i];
+    const check = checks[i];
+    if (result.error) throw result.error;
+    const rows = result.data ?? [];
+    const matched =
+      check.field === 'inventory_code'
+        ? rows.find((row) => String(row.inventory_code ?? '').trim().toLowerCase() === check.target)
+        : rows[0];
+    if (matched) return { ...matched, matchField: check.field };
+  }
+  return null;
 }
 
 export async function createAsset(values) {
