@@ -48,7 +48,7 @@ export async function listAssets({
   usage = '',
   calibrationRequired = '',
   archived = 'active',
-  sort = 'name',
+  sort = 'inventory_code',
   direction = 'asc',
   page = 1,
   pageSize = 10,
@@ -81,6 +81,7 @@ export async function listAssets({
   if (keyword) {
     const clauses = [
       `inventory_code.ilike.%${keyword}%`,
+      `kode_bmd.ilike.%${keyword}%`,
       `name.ilike.%${keyword}%`,
       `brand.ilike.%${keyword}%`,
       `model_type.ilike.%${keyword}%`,

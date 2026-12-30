@@ -15,7 +15,7 @@ export const BACKUP_TABLES = [
       'updated_at',
     ],
   },
-  { name: 'asset_categories', label: 'Kategori alat', columns: ['id', 'name', 'description', 'created_at'] },
+  { name: 'asset_categories', label: 'Nama alat', columns: ['id', 'name', 'description', 'created_at'] },
   {
     name: 'rooms',
     label: 'Ruangan',

@@ -6,7 +6,7 @@ import { createEmptyState } from '../../components/empty-state.js';
 import { createField } from '../../components/field.js';
 import { createFilterCard } from '../../components/filter-card.js';
 import { toFriendlyError } from '../../utils/errors.js';
-import { listCategories, listRooms } from '../../services/master.service.js';
+import { listRooms } from '../../services/master.service.js';
 import { listAssets } from '../../services/asset.service.js';
 import {
   CONDITION_OPTIONS,
@@ -27,7 +27,7 @@ export function renderInventory({ navigate, query }) {
     usage: query?.usage || '',
     calibrationRequired: query?.calibration || '',
     archived: query?.archived || 'active',
-    sort: 'name',
+    sort: 'inventory_code',
     direction: 'asc',
     page: 1,
   };
@@ -53,9 +53,6 @@ export function renderInventory({ navigate, query }) {
   });
   searchInput.value = state.search;
   const searchField = createField({ label: 'Pencarian', name: 'filter-search', control: searchInput });
-
-  const categorySelect = el('select', {}, el('option', { value: '' }, 'Semua kategori'));
-  const categoryField = createField({ label: 'Kategori', name: 'filter-category', control: categorySelect });
 
   const roomSelect = el('select', {}, el('option', { value: '' }, 'Semua ruangan'));
   const roomField = createField({ label: 'Ruangan', name: 'filter-room', control: roomSelect });
@@ -117,7 +114,6 @@ export function renderInventory({ navigate, query }) {
   const filtersCard = createFilterCard({
     fields: [
       searchField.wrapper,
-      categoryField.wrapper,
       roomField.wrapper,
       conditionField.wrapper,
       usageField.wrapper,
@@ -153,7 +149,6 @@ export function renderInventory({ navigate, query }) {
     });
   }
 
-  bindSelect(categorySelect, 'categoryId');
   bindSelect(roomSelect, 'roomId');
   bindSelect(conditionSelect, 'condition');
   bindSelect(usageSelect, 'usage');
@@ -171,7 +166,6 @@ export function renderInventory({ navigate, query }) {
     state.archived = 'active';
     state.page = 1;
     searchInput.value = '';
-    categorySelect.value = '';
     roomSelect.value = '';
     conditionSelect.value = '';
     usageSelect.value = '';
@@ -244,8 +238,7 @@ export function renderInventory({ navigate, query }) {
         'tr',
         {},
         thSort('inventory_code', 'Kode'),
-        thSort('name', 'Nama alat'),
-        el('th', { scope: 'col' }, 'Kategori'),
+        el('th', { scope: 'col' }, 'Nama alat'),
         thSort('brand', 'Merek / model'),
         el('th', { scope: 'col' }, 'Ruangan'),
         thSort('condition_status', 'Kondisi'),
@@ -269,7 +262,6 @@ export function renderInventory({ navigate, query }) {
           {},
           el('td', {}, el('a', { class: 'link-plain', href: detailHref }, row.inventory_code)),
           el('td', {}, el('a', { class: 'link-plain', href: detailHref }, row.name)),
-          el('td', {}, row.category?.name || '—'),
           el('td', {}, brandModel),
           el('td', {}, row.room?.name || '—'),
           el('td', {}, createBadge(conditionLabel, conditionTone)),
@@ -345,18 +337,13 @@ export function renderInventory({ navigate, query }) {
 
   async function loadOptions() {
     try {
-      const [categoryRows, roomRows] = await Promise.all([listCategories(), listRooms()]);
-      categorySelect.replaceChildren(
-        el('option', { value: '' }, 'Semua kategori'),
-        ...categoryRows.map((category) => el('option', { value: category.id }, category.name))
-      );
+      const roomRows = await listRooms();
       roomSelect.replaceChildren(
         el('option', { value: '' }, 'Semua ruangan'),
         ...roomRows.map((room) =>
           el('option', { value: room.id }, room.is_active ? room.name : `${room.name} (nonaktif)`)
         )
       );
-      categorySelect.value = state.categoryId;
       roomSelect.value = state.roomId;
     } catch {
       // Pesan error utama muncul dari pemuatan tabel.

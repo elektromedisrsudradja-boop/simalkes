@@ -2,13 +2,12 @@ export const REPORT_TYPES = [
   {
     key: 'inventory_all',
     label: '1. Daftar inventaris seluruh alat',
-    description: 'Semua alat beserta kategori, lokasi, kondisi, dan status kalibrasi.',
+    description: 'Semua alat beserta lokasi, kondisi, dan status kalibrasi.',
     filters: ['category', 'room', 'condition', 'usage', 'includeArchived'],
     columns: [
       { key: 'inventory_code', label: 'Kode inventaris' },
       { key: 'kode_bmd', label: 'Kode BMD' },
       { key: 'name', label: 'Nama alat' },
-      { key: 'category', label: 'Kategori' },
       { key: 'brand', label: 'Merek' },
       { key: 'model_type', label: 'Model / tipe' },
       { key: 'serial_number', label: 'Nomor seri' },
@@ -22,11 +21,11 @@ export const REPORT_TYPES = [
   },
   {
     key: 'inventory_by_category',
-    label: '2. Inventaris per kategori',
-    description: 'Rekap jumlah alat dan komposisi kondisi per kategori.',
+    label: '2. Inventaris per nama alat',
+    description: 'Rekap jumlah alat dan komposisi kondisi per nama alat.',
     filters: ['category', 'room', 'includeArchived'],
     columns: [
-      { key: 'category', label: 'Kategori' },
+      { key: 'category', label: 'Nama alat' },
       { key: 'total', label: 'Jumlah alat', type: 'number' },
       { key: 'good', label: 'Baik', type: 'number' },
       { key: 'minor_damage', label: 'Rusak ringan', type: 'number' },
@@ -58,7 +57,6 @@ export const REPORT_TYPES = [
       { key: 'inventory_code', label: 'Kode inventaris' },
       { key: 'kode_bmd', label: 'Kode BMD' },
       { key: 'name', label: 'Nama alat' },
-      { key: 'category', label: 'Kategori' },
       { key: 'room', label: 'Ruangan' },
       { key: 'condition', label: 'Kondisi' },
       { key: 'usage', label: 'Status penggunaan' },
@@ -73,7 +71,6 @@ export const REPORT_TYPES = [
     columns: [
       { key: 'inventory_code', label: 'Kode inventaris' },
       { key: 'name', label: 'Nama alat' },
-      { key: 'category', label: 'Kategori' },
       { key: 'room', label: 'Ruangan' },
       { key: 'usage', label: 'Status penggunaan' },
       { key: 'condition', label: 'Kondisi' },
@@ -152,7 +149,6 @@ export const REPORT_TYPES = [
     columns: [
       { key: 'inventory_code', label: 'Kode inventaris' },
       { key: 'name', label: 'Nama alat' },
-      { key: 'category', label: 'Kategori' },
       { key: 'room', label: 'Ruangan' },
       { key: 'calibration_result', label: 'Hasil kalibrasi terakhir' },
       { key: 'valid_until', label: 'Berlaku sampai', type: 'date' },
@@ -168,7 +164,6 @@ export const REPORT_TYPES = [
     columns: [
       { key: 'inventory_code', label: 'Kode inventaris' },
       { key: 'name', label: 'Nama alat' },
-      { key: 'category', label: 'Kategori' },
       { key: 'room', label: 'Ruangan' },
       { key: 'calibration_result', label: 'Hasil kalibrasi terakhir' },
       { key: 'valid_until', label: 'Berlaku sampai', type: 'date' },
@@ -184,7 +179,6 @@ export const REPORT_TYPES = [
     columns: [
       { key: 'inventory_code', label: 'Kode inventaris' },
       { key: 'name', label: 'Nama alat' },
-      { key: 'category', label: 'Kategori' },
       { key: 'room', label: 'Ruangan' },
       { key: 'calibration_status', label: 'Status masa berlaku' },
       { key: 'valid_until', label: 'Berlaku sampai', type: 'date' },

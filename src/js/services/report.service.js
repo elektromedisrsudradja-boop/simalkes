@@ -229,7 +229,7 @@ const ASSET_REPORT_FIELDS =
 async function loadReportAssets(client, filters, { applyUsage = true } = {}) {
   const includeArchived = Boolean(filters.includeArchived);
   return fetchAllPages(() => {
-    let query = client.from('assets').select(ASSET_REPORT_FIELDS).order('name');
+    let query = client.from('assets').select(ASSET_REPORT_FIELDS).order('inventory_code');
     if (!includeArchived) query = query.eq('is_archived', false);
     if (filters.categoryId) query = query.eq('category_id', filters.categoryId);
     if (filters.roomId) query = query.eq('current_room_id', filters.roomId);

@@ -16,7 +16,7 @@ export function renderArchivedAssets({ navigate, query }) {
   const state = {
     search: query?.q || '',
     archived: 'archived',
-    sort: 'name',
+    sort: 'inventory_code',
     direction: 'asc',
     page: 1,
   };
@@ -26,7 +26,7 @@ export function renderArchivedAssets({ navigate, query }) {
 
   const searchInput = el('input', {
     type: 'search',
-    placeholder: 'Cari kode, nama, merek, atau nomor seri...',
+    placeholder: 'Cari kode, kode BMD, nama, merek, atau nomor seri...',
   });
   searchInput.value = state.search;
   const searchField = createField({ label: 'Pencarian', name: 'archive-search', control: searchInput });
@@ -86,7 +86,7 @@ export function renderArchivedAssets({ navigate, query }) {
         {},
         el('th', { scope: 'col' }, 'Kode'),
         el('th', { scope: 'col' }, 'Nama alat'),
-        el('th', { scope: 'col' }, 'Kategori'),
+        el('th', { scope: 'col' }, 'Kode BMD'),
         el('th', { scope: 'col' }, 'Ruangan'),
         el('th', { scope: 'col' }, 'Kondisi'),
         el('th', { scope: 'col', class: 'col-actions' }, 'Aksi')
@@ -109,7 +109,7 @@ export function renderArchivedAssets({ navigate, query }) {
           {},
           el('td', {}, el('a', { class: 'link-plain', href: detailHref }, row.inventory_code)),
           el('td', {}, el('a', { class: 'link-plain', href: detailHref }, row.name)),
-          el('td', {}, row.category?.name || '—'),
+          el('td', {}, row.kode_bmd || '—'),
           el('td', {}, row.room?.name || '—'),
           el(
             'td',

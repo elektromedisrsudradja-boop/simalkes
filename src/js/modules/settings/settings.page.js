@@ -18,20 +18,20 @@ const TABS = [
   },
   {
     id: 'kategori',
-    label: 'Kategori Alat',
+    label: 'Nama Alat',
     create: () =>
       createMasterPanel({
-        title: 'Kategori alat',
-        description: 'Kelompok alat untuk filter dan laporan.',
-        addLabel: 'Tambah kategori',
-        emptyTitle: 'Belum ada kategori alat',
-        emptyDescription: 'Tambahkan kategori agar alat dapat dikelompokkan.',
+        title: 'Nama alat',
+        description: 'Daftar master nama alat untuk pilihan otomatis di form inventaris, filter, dan laporan.',
+        addLabel: 'Tambah nama alat',
+        emptyTitle: 'Belum ada nama alat',
+        emptyDescription: 'Tambahkan nama alat agar dapat dipilih di form Tambah Alat.',
         fields: [
-          { name: 'name', label: 'Nama kategori', required: true, placeholder: 'Contoh: Alat Diagnostik' },
+          { name: 'name', label: 'Nama alat', required: true, placeholder: 'Contoh: Tensimeter Digital' },
           { name: 'description', label: 'Deskripsi', type: 'textarea' },
         ],
         columns: [
-          { key: 'name', label: 'Nama kategori' },
+          { key: 'name', label: 'Nama alat' },
           { key: 'description', label: 'Deskripsi' },
         ],
         list: master.listCategories,
@@ -40,7 +40,7 @@ const TABS = [
         remove: master.deleteCategory,
         toForm: (row) => ({ name: row.name, description: row.description }),
         confirmMessage: (row) =>
-          `Kategori "${row.name}" akan dihapus. Kategori yang masih dipakai alat tidak dapat dihapus.`,
+          `Nama alat "${row.name}" akan dihapus. Nama alat yang masih dipakai inventaris tidak dapat dihapus.`,
       }),
   },
   {

@@ -23,10 +23,44 @@ function deleteRow(table, id) {
   return run(db().from(table).delete().eq('id', id));
 }
 
-/* ---------- Kategori alat ---------- */
+/* ---------- Nama alat (tabel asset_categories) ---------- */
+
+function escapeLikePattern(value) {
+  return String(value ?? '').replace(/[\\%_]/g, '\\$&');
+}
 
 export function listCategories() {
   return run(db().from('asset_categories').select('*').order('name'));
+}
+
+export async function findCategoryByName(name) {
+  const target = String(name ?? '').trim();
+  if (!target) return null;
+  const { data, error } = await db()
+    .from('asset_categories')
+    .select('*')
+    .ilike('name', escapeLikePattern(target))
+    .limit(10);
+  if (error) throw error;
+  return (data ?? []).find((row) => String(row.name ?? '').trim().toLowerCase() === target.toLowerCase()) ?? null;
+}
+
+export async function ensureCategoryByName(name) {
+  const target = String(name ?? '').trim();
+  if (!target) throw new Error('Nama alat wajib diisi.');
+
+  const existing = await findCategoryByName(target);
+  if (existing) return existing;
+
+  try {
+    return await createCategory({ name: target, description: null });
+  } catch (error) {
+    if (error?.code === '23505' || /duplicate key/i.test(error?.message || '')) {
+      const retry = await findCategoryByName(target);
+      if (retry) return retry;
+    }
+    throw error;
+  }
 }
 
 export function createCategory(values) {

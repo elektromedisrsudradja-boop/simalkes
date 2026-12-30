@@ -6,7 +6,7 @@ import { createEmptyState } from '../../components/empty-state.js';
 import { createField } from '../../components/field.js';
 import { createFilterCard } from '../../components/filter-card.js';
 import { toFriendlyError } from '../../utils/errors.js';
-import { getSettings, listCategories, listRooms } from '../../services/master.service.js';
+import { getSettings, listRooms } from '../../services/master.service.js';
 import { listMandatoryCalibration } from '../../services/calibration.service.js';
 import { CALIBRATION_STATUS_META, calibrationResultMeta, calibrationStatusMeta } from '../../utils/labels.js';
 import { formatDate } from '../../utils/format.js';
@@ -37,13 +37,11 @@ export async function renderMandatoryCalibration({ navigate, query }) {
   const dateFormat = settings?.date_format || 'dd MMM yyyy';
   const timeZone = settings?.timezone || 'Asia/Makassar';
 
-  let categoryMap = new Map();
   let roomMap = new Map();
 
   const state = {
     search: query?.q || '',
     status: query?.status || '',
-    categoryId: query?.category || '',
     roomId: query?.room || '',
     within: query?.within ? Number(query.within) : null,
     page: 1,
@@ -66,9 +64,6 @@ export async function renderMandatoryCalibration({ navigate, query }) {
   statusSelect.value = state.status;
   const statusField = createField({ label: 'Status masa berlaku', name: 'mandatory-status', control: statusSelect });
 
-  const categorySelect = el('select', {}, el('option', { value: '' }, 'Semua kategori'));
-  const categoryField = createField({ label: 'Kategori', name: 'mandatory-category', control: categorySelect });
-
   const roomSelect = el('select', {}, el('option', { value: '' }, 'Semua ruangan'));
   const roomField = createField({ label: 'Ruangan', name: 'mandatory-room', control: roomSelect });
 
@@ -82,7 +77,7 @@ export async function renderMandatoryCalibration({ navigate, query }) {
   const paginationHost = el('div', { class: 'pagination' });
 
   const filtersCard = createFilterCard({
-    fields: [searchField.wrapper, statusField.wrapper, categoryField.wrapper, roomField.wrapper],
+    fields: [searchField.wrapper, statusField.wrapper, roomField.wrapper],
     resetButton,
   });
 
@@ -113,7 +108,6 @@ export async function renderMandatoryCalibration({ navigate, query }) {
   }
 
   bindSelect(statusSelect, 'status');
-  bindSelect(categorySelect, 'categoryId');
   bindSelect(roomSelect, 'roomId');
 
   const withinNotice = el(
@@ -128,13 +122,11 @@ export async function renderMandatoryCalibration({ navigate, query }) {
     clearTimeout(searchTimer);
     state.search = '';
     state.status = '';
-    state.categoryId = '';
     state.roomId = '';
     state.within = null;
     state.page = 1;
     searchInput.value = '';
     statusSelect.value = '';
-    categorySelect.value = '';
     roomSelect.value = '';
     withinNotice.hidden = true;
     load();
@@ -147,9 +139,7 @@ export async function renderMandatoryCalibration({ navigate, query }) {
 
   function renderTable(result) {
     if (!result.rows.length) {
-      const hasFilter = Boolean(
-        state.search || state.status || state.categoryId || state.roomId || state.within
-      );
+      const hasFilter = Boolean(state.search || state.status || state.roomId || state.within);
       tableHost.replaceChildren(
         createEmptyState({
           title: hasFilter ? 'Tidak ada alat yang cocok' : 'Belum ada alat wajib kalibrasi',
@@ -171,7 +161,6 @@ export async function renderMandatoryCalibration({ navigate, query }) {
         {},
         el('th', { scope: 'col' }, 'Kode'),
         el('th', { scope: 'col' }, 'Nama alat'),
-        el('th', { scope: 'col' }, 'Kategori'),
         el('th', { scope: 'col' }, 'Ruangan'),
         el('th', { scope: 'col' }, 'Hasil kalibrasi terakhir'),
         el('th', { scope: 'col' }, 'Berlaku sampai'),
@@ -195,7 +184,6 @@ export async function renderMandatoryCalibration({ navigate, query }) {
           {},
           el('td', {}, el('a', { class: 'link-plain', href: assetHref }, row.inventory_code)),
           el('td', {}, el('a', { class: 'link-plain', href: assetHref }, row.name)),
-          el('td', {}, categoryMap.get(row.category_id) || '—'),
           el('td', {}, roomMap.get(row.current_room_id) || '—'),
           el('td', {}, resultMeta ? createBadge(resultMeta.label, resultMeta.tone) : '—'),
           el('td', {}, row.valid_until ? formatDate(row.valid_until, dateFormat, timeZone) : '—'),
@@ -283,20 +271,14 @@ export async function renderMandatoryCalibration({ navigate, query }) {
 
   async function loadOptions() {
     try {
-      const [categories, rooms] = await Promise.all([listCategories(), listRooms()]);
-      categoryMap = new Map(categories.map((item) => [item.id, item.name]));
+      const rooms = await listRooms();
       roomMap = new Map(rooms.map((item) => [item.id, item.name]));
-      categorySelect.replaceChildren(
-        el('option', { value: '' }, 'Semua kategori'),
-        ...categories.map((category) => el('option', { value: category.id }, category.name))
-      );
       roomSelect.replaceChildren(
         el('option', { value: '' }, 'Semua ruangan'),
         ...rooms.map((room) =>
           el('option', { value: room.id }, room.is_active ? room.name : `${room.name} (nonaktif)`)
         )
       );
-      categorySelect.value = state.categoryId;
       roomSelect.value = state.roomId;
     } catch {
       // Pesan error utama muncul dari pemuatan tabel.
