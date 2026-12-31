@@ -21,7 +21,7 @@ import {
   MUTATION_STATUS_OPTIONS,
   optionLabel,
   optionTone,
-  calibrationStatusMeta,
+  calibrationCountdownMeta,
   calibrationResultMeta,
 } from '../../utils/labels.js';
 import { formatDate, formatDateTime, formatCurrency } from '../../utils/format.js';
@@ -77,7 +77,7 @@ export async function renderAssetDetail({ params, navigate }) {
   const conditionLabel = optionLabel(CONDITION_OPTIONS, asset.condition_status);
   const conditionTone = optionTone(CONDITION_OPTIONS, asset.condition_status);
   const usageLabel = optionLabel(USAGE_OPTIONS, asset.usage_status);
-  const calMeta = calibrationStatusMeta(status?.calibration_status);
+  const calMeta = calibrationCountdownMeta(status);
 
   let photoUrl = null;
   if (asset.photo_path) {
@@ -209,7 +209,7 @@ export async function renderAssetDetail({ params, navigate }) {
     : 'Belum ditempatkan';
 
   const calibrationLabel = asset.calibration_required
-    ? `Ya${asset.calibration_interval_months ? ` — interval ${asset.calibration_interval_months} bulan` : ''}`
+    ? `Ya (siklus ${asset.calibration_interval_months || 12} bulan)`
     : 'Tidak';
 
   const generalPanel = el(
@@ -253,6 +253,10 @@ export async function renderAssetDetail({ params, navigate }) {
       detailItem('Kondisi', createBadge(conditionLabel, conditionTone)),
       detailItem('Status penggunaan', usageLabel),
       detailItem('Wajib kalibrasi', calibrationLabel),
+      detailItem(
+        'Tanggal kalibrasi pertama',
+        asset.initial_calibration_date ? formatDate(asset.initial_calibration_date, dateFormat, timeZone) : '—'
+      ),
       detailItem('Status kalibrasi', createBadge(calMeta.label, calMeta.tone)),
       detailItem('Berlaku sampai', status?.valid_until ? formatDate(status.valid_until, dateFormat, timeZone) : '—'),
       detailItem(

@@ -22,6 +22,28 @@ function blankToNull(value) {
   return text === '' ? null : text;
 }
 
+function addMonthsToDate(dateStr, months) {
+  const [year, month, day] = String(dateStr).split('-').map(Number);
+  if (!year || !month || !day) return '';
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const originalDay = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(originalDay, lastDay));
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatReadableDate(dateStr) {
+  const [year, month, day] = String(dateStr).split('-').map(Number);
+  if (!year || !month || !day) return dateStr;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return `${String(day).padStart(2, '0')} ${months[month - 1]} ${year}`;
+}
+
 function photoPathFor(assetId, file) {
   const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
   return `assets/${assetId}/${Date.now()}.${ext}`;
@@ -452,20 +474,36 @@ export async function renderAssetForm({ navigate, params }) {
   const calibrationCheckbox = el('input', { type: 'checkbox' });
   calibrationCheckbox.checked = Boolean(asset?.calibration_required);
 
-  const intervalInput = el('input', { type: 'number', min: 1, step: 1, placeholder: 'Contoh: 12' });
-  intervalInput.value = asset?.calibration_interval_months ?? '';
-  const intervalField = createField({
-    label: 'Interval kalibrasi (bulan)',
-    name: 'calibration-interval',
-    control: intervalInput,
-    hint: 'Opsional.',
+  const initialCalDateInput = el('input', { type: 'date' });
+  initialCalDateInput.value = asset?.initial_calibration_date ?? '';
+  const initialCalHint = el('p', { class: 'field-hint' });
+  const initialCalDateField = createField({
+    label: 'Tanggal kalibrasi pertama',
+    name: 'initial-calibration-date',
+    control: initialCalDateInput,
   });
+  initialCalDateField.wrapper.append(initialCalHint);
 
-  function syncInterval() {
-    intervalField.wrapper.hidden = !calibrationCheckbox.checked;
+  function updateInitialCalHint() {
+    const val = initialCalDateInput.value;
+    const months = Number(asset?.calibration_interval_months) > 0 ? Number(asset.calibration_interval_months) : 12;
+    if (val) {
+      const nextDue = addMonthsToDate(val, months);
+      initialCalHint.textContent = `Jatuh tempo kalibrasi berikutnya otomatis: ${formatReadableDate(nextDue)} (+1 tahun). Warna status di Inventaris: hijau (> 3 bulan), kuning (1–3 bulan), merah (≤ 30 hari / lewat).`;
+    } else {
+      initialCalHint.textContent =
+        'Opsional. Jika diisi, hitung mundur 1 tahun (hijau > 3 bulan, kuning ≤ 3 bulan, merah ≤ 30 hari / lewat) langsung tampil di Inventaris. Kosongkan bila alat belum pernah dikalibrasi.';
+    }
   }
-  calibrationCheckbox.addEventListener('change', syncInterval);
-  syncInterval();
+
+  function syncCalibrationFields() {
+    initialCalDateField.wrapper.hidden = !calibrationCheckbox.checked;
+    updateInitialCalHint();
+  }
+  calibrationCheckbox.addEventListener('change', syncCalibrationFields);
+  initialCalDateInput.addEventListener('input', updateInitialCalHint);
+  initialCalDateInput.addEventListener('change', updateInitialCalHint);
+  syncCalibrationFields();
 
   /* ---------- Catatan ---------- */
   const notesInput = el('textarea', { rows: 3, placeholder: 'Catatan tambahan' });
@@ -533,7 +571,7 @@ export async function renderAssetForm({ navigate, params }) {
         calibrationCheckbox,
         el('span', {}, 'Alat wajib kalibrasi')
       ),
-      intervalField.wrapper
+      initialCalDateField.wrapper
     ),
     section(
       'Foto dan catatan',
@@ -587,16 +625,7 @@ export async function renderAssetForm({ navigate, params }) {
       valueField.setError('');
     }
 
-    const intervalRaw = intervalInput.value.trim();
-    if (calibrationCheckbox.checked && intervalRaw) {
-      const months = Number(intervalRaw);
-      set(
-        intervalField,
-        !Number.isInteger(months) || months < 1 ? 'Isi interval bulan dengan angka bulat minimal 1.' : ''
-      );
-    } else {
-      intervalField.setError('');
-    }
+    initialCalDateField.setError('');
 
     return !hasError;
   }
@@ -619,8 +648,12 @@ export async function renderAssetForm({ navigate, params }) {
       condition_status: conditionSelect.value,
       usage_status: usageSelect.value,
       calibration_required: calibrationCheckbox.checked,
-      calibration_interval_months:
-        calibrationCheckbox.checked && intervalInput.value.trim() ? Number(intervalInput.value.trim()) : null,
+      calibration_interval_months: calibrationCheckbox.checked
+        ? Number(asset?.calibration_interval_months) > 0
+          ? Number(asset.calibration_interval_months)
+          : 12
+        : null,
+      initial_calibration_date: calibrationCheckbox.checked ? initialCalDateInput.value || null : null,
       notes: blankToNull(notesInput.value),
     };
 

@@ -8,7 +8,7 @@ import { createFilterCard } from '../../components/filter-card.js';
 import { toFriendlyError } from '../../utils/errors.js';
 import { getSettings, listRooms } from '../../services/master.service.js';
 import { listMandatoryCalibration } from '../../services/calibration.service.js';
-import { CALIBRATION_STATUS_META, calibrationResultMeta, calibrationStatusMeta } from '../../utils/labels.js';
+import { CALIBRATION_STATUS_META, calibrationResultMeta, calibrationCountdownMeta } from '../../utils/labels.js';
 import { formatDate } from '../../utils/format.js';
 
 const PAGE_SIZE = 10;
@@ -174,7 +174,7 @@ export async function renderMandatoryCalibration({ navigate, query }) {
       'tbody',
       {},
       result.rows.map((row) => {
-        const statusMeta = calibrationStatusMeta(row.calibration_status);
+        const statusMeta = calibrationCountdownMeta(row);
         const resultMeta = row.calibration_result ? calibrationResultMeta(row.calibration_result) : null;
         const assetHref = `#/inventaris/${row.asset_id}`;
         const calibrateHref = `#/kalibrasi/baru?asset=${encodeURIComponent(row.asset_id)}`;

@@ -276,9 +276,9 @@ export function renderDashboard({ navigate }) {
       { class: 'stat-strip' },
       chip('Rusak ringan', data.conditionCounts.minor_damage, '#/inventaris?condition=minor_damage', 'warning'),
       chip('Rusak berat', data.conditionCounts.major_damage, '#/inventaris?condition=major_damage', 'danger'),
-      chip('Jatuh tempo ≤ 30 hari', data.dueCounts[30], '#/wajib-kalibrasi?status=due_soon&within=30', 'warning'),
-      chip('Jatuh tempo ≤ 60 hari', data.dueCounts[60], '#/wajib-kalibrasi?status=due_soon&within=60', 'warning'),
-      chip('Jatuh tempo ≤ 90 hari', data.dueCounts[90], '#/wajib-kalibrasi?status=due_soon&within=90'),
+      chip('Jatuh tempo ≤ 30 hari', data.dueCounts[30], '#/wajib-kalibrasi?within=30', 'danger'),
+      chip('Jatuh tempo ≤ 60 hari', data.dueCounts[60], '#/wajib-kalibrasi?within=60', 'warning'),
+      chip('Jatuh tempo ≤ 90 hari', data.dueCounts[90], '#/wajib-kalibrasi?within=90', 'warning'),
       chip('Belum ada data kalibrasi', data.statusCounts.no_data, '#/wajib-kalibrasi?status=no_data', 'info'),
       chip('Pemeliharaan bulan ini', data.maintenanceThisMonth, maintenanceHref, 'primary')
     );

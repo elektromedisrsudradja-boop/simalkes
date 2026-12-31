@@ -16,10 +16,34 @@ export const USAGE_OPTIONS = [
 export const CALIBRATION_STATUS_META = {
   not_required: { label: 'Tidak wajib', tone: 'neutral' },
   no_data: { label: 'Belum ada data', tone: 'info' },
-  expired: { label: 'Kedaluwarsa', tone: 'danger' },
+  expired: { label: 'Mendesak / kedaluwarsa', tone: 'danger' },
   due_soon: { label: 'Segera jatuh tempo', tone: 'warning' },
   valid: { label: 'Berlaku', tone: 'success' },
 };
+
+export function calibrationCountdownMeta(calibration) {
+  if (!calibration || calibration.calibration_status === 'not_required') {
+    return { label: 'Tidak wajib', tone: 'neutral', status: 'not_required' };
+  }
+  const days = calibration.days_remaining;
+  if (days === null || days === undefined || Number.isNaN(Number(days))) {
+    return calibrationStatusMeta(calibration.calibration_status);
+  }
+  const d = Number(days);
+  if (d < 0) {
+    return { label: `Lewat ${Math.abs(d)} hari`, tone: 'danger', status: 'expired' };
+  }
+  if (d === 0) {
+    return { label: 'Jatuh tempo hari ini', tone: 'danger', status: 'expired' };
+  }
+  if (d <= 30) {
+    return { label: `Mendesak · ${d} hari`, tone: 'danger', status: 'expired' };
+  }
+  if (d <= 90) {
+    return { label: `Segera · ${d} hari`, tone: 'warning', status: 'due_soon' };
+  }
+  return { label: `Berlaku · ${d} hari`, tone: 'success', status: 'valid' };
+}
 
 export const CALIBRATION_RESULT_LABELS = {
   pass: 'Memenuhi',

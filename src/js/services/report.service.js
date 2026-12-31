@@ -7,10 +7,35 @@ import {
   CALIBRATION_STATUS_META,
   CALIBRATION_RESULT_OPTIONS,
   MUTATION_STATUS_OPTIONS,
+  calibrationCountdownMeta,
   optionLabel,
 } from '../utils/labels.js';
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+const COLLATOR = new Intl.Collator('id-ID', { numeric: true, sensitivity: 'base' });
+const UNPLACED_LABEL = 'Belum ditempatkan';
+const UNCATEGORIZED_LABEL = 'Tanpa kategori';
+
+function compareText(a, b) {
+  return COLLATOR.compare(String(a ?? ''), String(b ?? ''));
+}
+
+function comparePlacement(a, b) {
+  const aLast = !a || a === UNPLACED_LABEL || a === UNCATEGORIZED_LABEL;
+  const bLast = !b || b === UNPLACED_LABEL || b === UNCATEGORIZED_LABEL;
+  if (aLast !== bLast) return aLast ? 1 : -1;
+  return compareText(a, b);
+}
+
+function compareDateDesc(a, b) {
+  return String(b ?? '').localeCompare(String(a ?? ''));
+}
+
+function orderIndex(options, value) {
+  const index = options.findIndex((option) => option.value === value);
+  return index === -1 ? options.length : index;
+}
 
 function db() {
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
@@ -248,24 +273,39 @@ function countCondition(row, asset) {
 
 async function reportInventoryAll(client, filters, refs) {
   const [assets, statusMap] = await Promise.all([loadReportAssets(client, filters), loadStatusMap(client)]);
-  return assets.map((asset) => {
+  const entries = assets.map((asset) => {
     const status = statusMap.get(asset.id);
+    const meta = status ? calibrationCountdownMeta(status) : null;
     return {
-      inventory_code: asset.inventory_code,
-      kode_bmd: asset.kode_bmd || '—',
-      name: asset.name,
-      category: refs.categoryName.get(asset.category_id) || '—',
-      brand: asset.brand || '—',
-      model_type: asset.model_type || '—',
-      serial_number: asset.serial_number || '—',
-      room: refs.roomName.get(asset.current_room_id) || 'Belum ditempatkan',
-      condition: optionLabel(CONDITION_OPTIONS, asset.condition_status),
-      usage: optionLabel(USAGE_OPTIONS, asset.usage_status),
-      calibration_required: asset.calibration_required ? 'Ya' : 'Tidak',
-      calibration_status: CALIBRATION_STATUS_META[status?.calibration_status]?.label || '—',
-      procurement_year: asset.procurement_year ?? null,
+      statusValue: status ? meta.status : 'not_required',
+      row: {
+        inventory_code: asset.inventory_code,
+        kode_bmd: asset.kode_bmd || '—',
+        name: asset.name,
+        category: refs.categoryName.get(asset.category_id) || '—',
+        brand: asset.brand || '—',
+        model_type: asset.model_type || '—',
+        serial_number: asset.serial_number || '—',
+        room: refs.roomName.get(asset.current_room_id) || UNPLACED_LABEL,
+        condition: optionLabel(CONDITION_OPTIONS, asset.condition_status),
+        usage: optionLabel(USAGE_OPTIONS, asset.usage_status),
+        calibration_required: asset.calibration_required ? 'Ya' : 'Tidak',
+        calibration_status: status ? meta.label : 'Tidak wajib',
+        procurement_year: asset.procurement_year ?? null,
+      },
     };
   });
+  const filtered = filters.calibrationStatus
+    ? entries.filter((entry) => entry.statusValue === filters.calibrationStatus)
+    : entries;
+  return filtered
+    .map((entry) => entry.row)
+    .sort(
+      (a, b) =>
+        comparePlacement(a.room, b.room) ||
+        compareText(a.name, b.name) ||
+        compareText(a.inventory_code, b.inventory_code)
+    );
 }
 
 async function reportInventoryByCategory(client, filters, refs) {
@@ -289,7 +329,9 @@ async function reportInventoryByCategory(client, filters, refs) {
     countCondition(group, asset);
   }
 
-  return [...groups.values()].sort((a, b) => b.total - a.total || a.category.localeCompare(b.category));
+  return [...groups.values()].sort(
+    (a, b) => b.total - a.total || comparePlacement(a.category, b.category)
+  );
 }
 
 async function reportInventoryByRoom(client, filters, refs) {
@@ -314,17 +356,24 @@ async function reportInventoryByRoom(client, filters, refs) {
     countCondition(group, asset);
   }
 
-  return [...groups.values()].sort((a, b) => b.total - a.total || a.room.localeCompare(b.room));
+  return [...groups.values()].sort((a, b) => b.total - a.total || comparePlacement(a.room, b.room));
 }
 
 async function reportInventoryByCondition(client, filters, refs) {
   const assets = await loadReportAssets(client, filters);
-  return assets.map((asset) => ({
+  const sorted = [...assets].sort(
+    (a, b) =>
+      orderIndex(CONDITION_OPTIONS, a.condition_status) - orderIndex(CONDITION_OPTIONS, b.condition_status) ||
+      comparePlacement(refs.roomName.get(a.current_room_id) || UNPLACED_LABEL, refs.roomName.get(b.current_room_id) || UNPLACED_LABEL) ||
+      compareText(a.name, b.name) ||
+      compareText(a.inventory_code, b.inventory_code)
+  );
+  return sorted.map((asset) => ({
     inventory_code: asset.inventory_code,
     kode_bmd: asset.kode_bmd || '—',
     name: asset.name,
     category: refs.categoryName.get(asset.category_id) || '—',
-    room: refs.roomName.get(asset.current_room_id) || 'Belum ditempatkan',
+    room: refs.roomName.get(asset.current_room_id) || UNPLACED_LABEL,
     condition: optionLabel(CONDITION_OPTIONS, asset.condition_status),
     usage: optionLabel(USAGE_OPTIONS, asset.usage_status),
     calibration_required: asset.calibration_required ? 'Ya' : 'Tidak',
@@ -339,11 +388,18 @@ async function reportInactiveOrRepair(client, filters, refs) {
     const all = await loadReportAssets(client, filters, { applyUsage: false });
     assets = all.filter((asset) => asset.usage_status === 'unused' || asset.usage_status === 'under_repair');
   }
-  return assets.map((asset) => ({
+  const sorted = [...assets].sort(
+    (a, b) =>
+      orderIndex(USAGE_OPTIONS, a.usage_status) - orderIndex(USAGE_OPTIONS, b.usage_status) ||
+      comparePlacement(refs.roomName.get(a.current_room_id) || UNPLACED_LABEL, refs.roomName.get(b.current_room_id) || UNPLACED_LABEL) ||
+      compareText(a.name, b.name) ||
+      compareText(a.inventory_code, b.inventory_code)
+  );
+  return sorted.map((asset) => ({
     inventory_code: asset.inventory_code,
     name: asset.name,
     category: refs.categoryName.get(asset.category_id) || '—',
-    room: refs.roomName.get(asset.current_room_id) || 'Belum ditempatkan',
+    room: refs.roomName.get(asset.current_room_id) || UNPLACED_LABEL,
     usage: optionLabel(USAGE_OPTIONS, asset.usage_status),
     condition: optionLabel(CONDITION_OPTIONS, asset.condition_status),
     notes: asset.notes || '—',
@@ -371,8 +427,16 @@ function assetLabel(asset) {
   return asset ? `${asset.inventory_code} — ${asset.name}` : '—';
 }
 
+function sortMaintenanceRows(rows) {
+  return [...rows].sort(
+    (a, b) =>
+      compareDateDesc(a.start_date, b.start_date) ||
+      compareText(b.record_number, a.record_number)
+  );
+}
+
 async function reportMaintenancePeriod(client, filters) {
-  const rows = await loadReportMaintenance(client, filters);
+  const rows = sortMaintenanceRows(await loadReportMaintenance(client, filters));
   return rows.map((row) => ({
     record_number: row.record_number,
     start_date: row.start_date,
@@ -387,7 +451,7 @@ async function reportMaintenancePeriod(client, filters) {
 }
 
 async function reportMaintenancePerAsset(client, filters) {
-  const rows = await loadReportMaintenance(client, filters);
+  const rows = sortMaintenanceRows(await loadReportMaintenance(client, filters));
   return rows.map((row) => ({
     record_number: row.record_number,
     asset: assetLabel(row.asset),
@@ -405,6 +469,7 @@ async function reportMaintenanceRecap(client, filters) {
     let query = client.from('maintenance_records').select('maintenance_type, result_status, cost');
     if (filters.dateFrom) query = query.gte('start_date', filters.dateFrom);
     if (filters.dateTo) query = query.lte('start_date', filters.dateTo);
+    if (filters.type) query = query.eq('maintenance_type', filters.type);
     return query;
   });
 
@@ -413,6 +478,7 @@ async function reportMaintenanceRecap(client, filters) {
     const key = row.maintenance_type;
     if (!groups.has(key)) {
       groups.set(key, {
+        _key: key,
         maintenance_type: optionLabel(MAINTENANCE_TYPE_OPTIONS, key),
         completed: 0,
         follow_up: 0,
@@ -431,7 +497,13 @@ async function reportMaintenanceRecap(client, filters) {
     group.total_cost += row.cost === null || row.cost === undefined ? 0 : Number(row.cost) || 0;
   }
 
-  return [...groups.values()].sort((a, b) => a.maintenance_type.localeCompare(b.maintenance_type));
+  return [...groups.values()]
+    .sort(
+      (a, b) =>
+        orderIndex(MAINTENANCE_TYPE_OPTIONS, a._key) - orderIndex(MAINTENANCE_TYPE_OPTIONS, b._key) ||
+        compareText(a.maintenance_type, b.maintenance_type)
+    )
+    .map(({ _key, ...group }) => group);
 }
 
 async function reportCalibrationHistory(client, filters) {
@@ -455,7 +527,13 @@ async function reportCalibrationHistory(client, filters) {
     ? rows.filter((row) => statusMap.get(row.asset_id)?.calibration_status === filters.calibrationStatus)
     : rows;
 
-  return filtered.map((row) => ({
+  const sorted = [...filtered].sort(
+    (a, b) =>
+      compareDateDesc(a.calibration_date, b.calibration_date) ||
+      compareText(b.record_number, a.record_number)
+  );
+
+  return sorted.map((row) => ({
     record_number: row.record_number,
     calibration_date: row.calibration_date,
     asset: assetLabel(row.asset),
@@ -481,10 +559,18 @@ async function loadMandatoryReportRows(client, filters, statusList = null) {
     return query;
   });
 
+  const statusRank = (row) => {
+    if (row.calibration_status === 'no_data' || row.days_remaining === null || row.days_remaining === undefined) {
+      return 1;
+    }
+    return row.calibration_status === 'expired' ? 0 : 2;
+  };
   rows.sort(
     (a, b) =>
+      statusRank(a) - statusRank(b) ||
       (a.days_remaining ?? Number.MAX_SAFE_INTEGER) - (b.days_remaining ?? Number.MAX_SAFE_INTEGER) ||
-      a.name.localeCompare(b.name)
+      compareText(a.name, b.name) ||
+      compareText(a.inventory_code, b.inventory_code)
   );
   return rows;
 }
@@ -500,7 +586,7 @@ function mapMandatoryRow(row, refs) {
       : '—',
     valid_until: row.valid_until,
     days_remaining: row.days_remaining ?? null,
-    calibration_status: CALIBRATION_STATUS_META[row.calibration_status]?.label || '—',
+    calibration_status: calibrationCountdownMeta(row).label,
   };
 }
 
@@ -525,7 +611,13 @@ async function reportMutations(client, filters, { byRoom = false } = {}) {
     return query;
   });
 
-  return rows.map((row) => ({
+  const sorted = [...rows].sort(
+    (a, b) =>
+      compareDateDesc(a.mutation_date, b.mutation_date) ||
+      compareText(b.mutation_number, a.mutation_number)
+  );
+
+  return sorted.map((row) => ({
     mutation_number: row.mutation_number,
     mutation_date: row.mutation_date,
     asset: assetLabel(row.asset),

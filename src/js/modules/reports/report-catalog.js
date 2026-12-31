@@ -3,7 +3,7 @@ export const REPORT_TYPES = [
     key: 'inventory_all',
     label: '1. Daftar inventaris seluruh alat',
     description: 'Semua alat beserta lokasi, kondisi, dan status kalibrasi.',
-    filters: ['category', 'room', 'condition', 'usage', 'includeArchived'],
+    filters: ['category', 'room', 'condition', 'usage', 'calibrationStatus', 'includeArchived'],
     columns: [
       { key: 'inventory_code', label: 'Kode inventaris' },
       { key: 'kode_bmd', label: 'Kode BMD' },
@@ -52,7 +52,7 @@ export const REPORT_TYPES = [
     key: 'inventory_by_condition',
     label: '4. Inventaris berdasarkan kondisi',
     description: 'Daftar alat dikelompokkan menurut kondisi tertentu.',
-    filters: ['condition', 'category', 'room', 'includeArchived'],
+    filters: ['condition', 'usage', 'category', 'room', 'includeArchived'],
     columns: [
       { key: 'inventory_code', label: 'Kode inventaris' },
       { key: 'kode_bmd', label: 'Kode BMD' },
@@ -67,7 +67,7 @@ export const REPORT_TYPES = [
     key: 'inactive_or_repair',
     label: '5. Alat tidak digunakan / dalam perbaikan',
     description: 'Alat berstatus tidak digunakan atau dalam perbaikan.',
-    filters: ['usage', 'category', 'room'],
+    filters: ['usage', 'condition', 'category', 'room'],
     columns: [
       { key: 'inventory_code', label: 'Kode inventaris' },
       { key: 'name', label: 'Nama alat' },
@@ -114,7 +114,7 @@ export const REPORT_TYPES = [
     key: 'maintenance_recap',
     label: '8. Rekap hasil pemeliharaan',
     description: 'Rekap jumlah catatan dan biaya per jenis pemeliharaan dan hasil akhir.',
-    filters: ['dateFrom', 'dateTo'],
+    filters: ['dateFrom', 'dateTo', 'type'],
     columns: [
       { key: 'maintenance_type', label: 'Jenis pemeliharaan' },
       { key: 'completed', label: 'Selesai', type: 'number' },

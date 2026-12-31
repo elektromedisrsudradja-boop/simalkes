@@ -13,7 +13,7 @@ import {
   USAGE_OPTIONS,
   optionLabel,
   optionTone,
-  calibrationStatusMeta,
+  calibrationCountdownMeta,
 } from '../../utils/labels.js';
 
 const PAGE_SIZE = 10;
@@ -253,7 +253,7 @@ export function renderInventory({ navigate, query }) {
       result.rows.map((row) => {
         const conditionLabel = optionLabel(CONDITION_OPTIONS, row.condition_status);
         const conditionTone = optionTone(CONDITION_OPTIONS, row.condition_status);
-        const calMeta = calibrationStatusMeta(row.calibration?.calibration_status);
+        const calMeta = calibrationCountdownMeta(row.calibration);
         const brandModel = [row.brand, row.model_type].filter(Boolean).join(' / ') || '—';
         const detailHref = `#/inventaris/${row.id}`;
 

@@ -1,4 +1,4 @@
-import { el } from '../../utils/dom.js';
+import { el, appendChildren } from '../../utils/dom.js';
 import { createPageHeader } from '../../components/page-placeholder.js';
 import { createField } from '../../components/field.js';
 import { createDataTable } from '../../components/data-table.js';
@@ -89,21 +89,29 @@ export async function renderReports() {
   let controls = new Map();
 
   /* ---------- Format nilai ---------- */
+  function isBlank(value) {
+    if (value === null || value === undefined) return true;
+    if (typeof value === 'string') {
+      const text = value.trim().toLowerCase();
+      return text === '' || text === 'null' || text === 'undefined' || text === 'nan';
+    }
+    return false;
+  }
+
   function formatCell(value, column) {
+    if (isBlank(value)) return '—';
     if (column.type === 'date') return formatDate(value, dateFormat, timeZone);
     if (column.type === 'currency') return formatCurrency(value);
     if (column.type === 'number') {
-      if (value === null || value === undefined || value === '') return '—';
       const number = Number(value);
       if (Number.isNaN(number)) return '—';
       return new Intl.NumberFormat('id-ID').format(number);
     }
-    if (value === null || value === undefined || value === '') return '—';
     return String(value);
   }
 
   function excelValue(value, column) {
-    if (value === null || value === undefined || value === '') return '';
+    if (isBlank(value)) return '';
     if (column.type === 'date') {
       const date = new Date(`${String(value).slice(0, 10)}T00:00:00Z`);
       return Number.isNaN(date.getTime()) ? String(value) : date;
@@ -149,7 +157,10 @@ export async function renderReports() {
             reportKey === 'inactive_or_repair'
               ? 'Tidak digunakan & dalam perbaikan'
               : 'Semua status penggunaan',
-          options: USAGE_OPTIONS,
+          options:
+            reportKey === 'inactive_or_repair'
+              ? USAGE_OPTIONS.filter((item) => item.value === 'unused' || item.value === 'under_repair')
+              : USAGE_OPTIONS,
         };
       case 'type':
         return {
@@ -331,11 +342,12 @@ export async function renderReports() {
         render: (row) => formatCell(row[column.key], column),
       })),
       rows: previewRows,
-      emptyTitle: 'Tidak ada data',
-      emptyDescription: 'Tidak ada data yang cocok dengan filter laporan ini.',
+      emptyTitle: 'Belum ada data',
+      emptyDescription: 'Belum ada data untuk filter laporan ini. Ubah filter atau pilih jenis laporan lain.',
     });
 
-    previewHost.replaceChildren(
+    previewHost.replaceChildren();
+    appendChildren(previewHost, [
       el('div', { class: 'card report-meta-card' }, meta),
       rows.length > PREVIEW_LIMIT
         ? el(
@@ -344,13 +356,13 @@ export async function renderReports() {
             `Pratinjau menampilkan ${PREVIEW_LIMIT} baris pertama. Export memuat semua ${rows.length} baris.`
           )
         : null,
-      table
-    );
+      table,
+    ]);
   }
 
   /* ---------- Export ---------- */
   async function exportXlsx() {
-    if (!currentResult) return;
+    if (!currentResult || !currentResult.rows.length) return;
     const { report, columns, rows } = currentResult;
     const XLSX = await import('xlsx');
 
@@ -379,7 +391,7 @@ export async function renderReports() {
   }
 
   async function exportPdf() {
-    if (!currentResult) return;
+    if (!currentResult || !currentResult.rows.length) return;
     const { report, columns, rows, filterSummary, printedAt } = currentResult;
     const { jsPDF } = await import('jspdf');
     const { default: autoTable } = await import('jspdf-autotable');
@@ -456,7 +468,7 @@ export async function renderReports() {
   }
 
   function printReport() {
-    if (!currentResult) return;
+    if (!currentResult || !currentResult.rows.length) return;
     const { report, columns, rows, filterSummary, printedAt } = currentResult;
 
     document.querySelector('.print-area')?.remove();
@@ -517,7 +529,7 @@ export async function renderReports() {
         filterSummary,
         printedAt: formatDateTime(new Date().toISOString(), timeZone),
       };
-      setExportEnabled(true);
+      setExportEnabled(rows.length > 0);
       renderPreview();
     } catch (error) {
       currentResult = null;

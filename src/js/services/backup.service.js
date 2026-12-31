@@ -52,6 +52,7 @@ export const BACKUP_TABLES = [
       'usage_status',
       'calibration_required',
       'calibration_interval_months',
+      'initial_calibration_date',
       'manufacturer',
       'specification',
       'notes',
